@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Recycle or Trash</title>
+    <!-- Tailwind CSS is assumed to be available in the environment via injected stylesheet, 
+         but we include the CDN here just in case for local testing -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Hide scrollbar for cleaner app feel */
+        ::-webkit-scrollbar { display: none; }
+        body { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Utility classes for view management */
+        .view-hidden { display: none !important; }
+        .view-flex { display: flex !important; }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans antialiased text-gray-900 min-h-screen">
+
+    <!-- LANDING VIEW -->
+    <div id="landing-view" class="view-flex flex-col items-center justify-center min-h-[100dvh] px-6 text-center">
+        <div class="bg-emerald-100 text-emerald-600 p-6 rounded-full mb-8 shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5"/>
+                <path d="M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.784 1.784 0 0 0 0-1.775l-1.226-2.12"/>
+                <path d="m14 16-3 3 3 3"/>
+                <path d="M8.293 13.596 4.353 6.772a1.784 1.784 0 0 1-.002-1.774 1.83 1.83 0 0 1 1.573-.896h12.152"/>
+                <path d="m6.818 7.025 3-3-3-3"/>
+                <path d="m19 12.036-3.152-5.46a1.784 1.784 0 0 0-1.554-.897 1.83 1.83 0 0 0-1.564.887L9.5 12"/>
+                <path d="m18.064 15.656 3-3-3-3"/>
+            </svg>
+        </div>
+        <h1 class="text-4xl font-extrabold text-gray-800 mb-4 tracking-tight">Sort It Right</h1>
+        <p class="text-lg text-gray-600 mb-10 max-w-sm">
+            Not sure if it goes in the bin or the trash? Snap a photo and let AI help you decide.
+        </p>
+        
+        <div id="landing-error" class="hidden bg-red-50 text-red-600 p-4 rounded-xl mb-6 w-full max-w-sm border border-red-100 text-sm">
+            <!-- Error message will appear here -->
+        </div>
+
+        <button id="btn-start-camera" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-8 rounded-2xl shadow-lg transition-transform transform active:scale-95 w-full max-w-xs justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                <circle cx="12" cy="13" r="3"/>
+            </svg>
+            <span>Open Camera</span>
+        </button>
+    </div>
+
+    <!-- CAMERA VIEW -->
+    <div id="camera-view" class="view-hidden flex-col h-[100dvh] bg-black">
+        <div class="flex-1 relative overflow-hidden flex items-center justify-center">
+            <video id="camera-video" autoplay playsinline muted class="absolute min-w-full min-h-full object-cover"></video>
+            <!-- Overlay guides -->
+            <div class="absolute inset-0 border-[40px] border-black/40 pointer-events-none">
+                <div class="w-full h-full border-2 border-white/50 rounded-xl"></div>
+            </div>
+            <!-- Hidden Canvas for capturing -->
+            <canvas id="camera-canvas" class="hidden"></canvas>
+        </div>
+        
+        <div class="bg-black pb-8 pt-6 px-6 flex justify-between items-center">
+            <button id="btn-cancel-camera" class="text-white p-3 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md">
+                Cancel
+            </button>
+            
+            <!-- Shutter Button -->
+            <button id="btn-capture" class="w-20 h-20 bg-white rounded-full border-4 border-gray-300 shadow-inner flex items-center justify-center hover:bg-gray-100 active:bg-gray-300 transition-colors" aria-label="Take Photo">
+                <div class="w-16 h-16 rounded-full border border-gray-200"></div>
+            </button>
+            
+            <div class="w-16"></div> <!-- Spacer for flex alignment -->
+        </div>
+    </div>
+
+    <!-- ANALYZING VIEW -->
+    <div id="analyzing-view" class="view-hidden flex-col items-center justify-center min-h-[100dvh] px-6 text-center">
+        <div class="relative w-64 h-64 mb-8 rounded-3xl overflow-hidden shadow-2xl border-4 border-emerald-100">
+            <img id="analyzing-image" src="" alt="Captured item" class="w-full h-full object-cover" />
+            <div class="absolute inset-0 bg-emerald-900/50 backdrop-blur-[2px] flex items-center justify-center flex-col">
+                <svg class="animate-spin text-white" xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <p class="text-white font-medium mt-4 tracking-wide text-sm animate-pulse">Analyzing Item...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- RESULT VIEW -->
+    <div id="result-view" class="view-hidden flex-col items-center justify-start min-h-[100dvh] px-4 pt-8 pb-12">
+        <div id="result-success-container" class="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-100 hidden">
+            <!-- Image Header -->
+            <div class="h-48 w-full relative">
+                <img id="result-image" src="" alt="Identified Item" class="w-full h-full object-cover" />
+                <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+                <div class="absolute bottom-4 left-4 text-white">
+                    <p class="text-sm font-medium opacity-80 uppercase tracking-wider">Identified Item</p>
+                    <h3 id="result-item-name" class="text-2xl font-bold">Unknown Item</h3>
+                </div>
+            </div>
+
+            <!-- Classification Result -->
+            <div id="result-banner" class="border-b p-6 flex items-center gap-4">
+                <div id="result-icon-container" class="p-3 rounded-full bg-white shadow-sm">
+                    <!-- Icon injected here -->
+                </div>
+                <div>
+                    <h2 id="result-title" class="text-2xl font-black">Unknown</h2>
+                    <p id="result-instruction" class="text-sm font-medium opacity-80">Not sure what to do with this.</p>
+                </div>
+            </div>
+
+            <!-- Reasoning -->
+            <div class="p-6 bg-white">
+                <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Why?</h4>
+                <p id="result-reasoning" class="text-gray-700 leading-relaxed text-sm">
+                    No reasoning provided.
+                </p>
+            </div>
+        </div>
+
+        <div id="result-error-container" class="w-full flex-col items-center justify-center text-center mt-12 hidden">
+            <div class="bg-red-100 text-red-600 p-6 rounded-full mb-6 mx-auto w-max">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+                    <path d="M12 17h.01"/>
+                </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">Oops!</h2>
+            <p id="result-error-msg" class="text-gray-600 mb-8 w-full max-w-sm mx-auto">Something went wrong.</p>
+        </div>
+
+        <div class="mt-8 w-full max-w-md">
+            <button id="btn-reset" class="w-full flex items-center justify-center gap-2 bg-white border-2 border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-800 font-bold py-4 px-6 rounded-2xl shadow-sm transition-all active:scale-95">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                </svg>
+                <span>Scan Another Item</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- Configuration ---
+        const apiKey = ""; // API Key provided by the execution environment
+
+        // --- SVGs for Results ---
+        const icons = {
+            Recycle: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5"/><path d="M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.784 1.784 0 0 0 0-1.775l-1.226-2.12"/><path d="m14 16-3 3 3 3"/><path d="M8.293 13.596 4.353 6.772a1.784 1.784 0 0 1-.002-1.774 1.83 1.83 0 0 1 1.573-.896h12.152"/><path d="m6.818 7.025 3-3-3-3"/><path d="m19 12.036-3.152-5.46a1.784 1.784 0 0 0-1.554-.897 1.83 1.83 0 0 0-1.564.887L9.5 12"/><path d="m18.064 15.656 3-3-3-3"/></svg>`,
+            Trash: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
+            Compost: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`,
+            Unknown: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>`
+        };
+
+        // --- DOM Elements ---
+        const views = {
+            landing: document.getElementById('landing-view'),
+            camera: document.getElementById('camera-view'),
+            analyzing: document.getElementById('analyzing-view'),
+            result: document.getElementById('result-view')
+        };
+        
+        const video = document.getElementById('camera-video');
+        const canvas = document.getElementById('camera-canvas');
+        const analyzingImage = document.getElementById('analyzing-image');
+        const landingError = document.getElementById('landing-error');
+
+        // Result DOM elements
+        const resultSuccessContainer = document.getElementById('result-success-container');
+        const resultErrorContainer = document.getElementById('result-error-container');
+        const resultImage = document.getElementById('result-image');
+        const resultItemName = document.getElementById('result-item-name');
+        const resultBanner = document.getElementById('result-banner');
+        const resultIconContainer = document.getElementById('result-icon-container');
+        const resultTitle = document.getElementById('result-title');
+        const resultInstruction = document.getElementById('result-instruction');
+        const resultReasoning = document.getElementById('result-reasoning');
+        const resultErrorMsg = document.getElementById('result-error-msg');
+
+        // --- State ---
+        let currentStream = null;
+        let capturedImageData = null;
+
+        // --- Functions ---
+        function setView(viewName) {
+            Object.values(views).forEach(el => {
+                el.classList.remove('view-flex');
+                el.classList.add('view-hidden');
+            });
+            views[viewName].classList.remove('view-hidden');
+            views[viewName].classList.add('view-flex');
+        }
+
+        function showError(msg, isResultView = false) {
+            if (isResultView) {
+                resultSuccessContainer.classList.add('hidden');
+                resultErrorContainer.classList.remove('hidden');
+                resultErrorContainer.classList.add('flex');
+                resultErrorMsg.textContent = msg;
+                setView('result');
+            } else {
+                landingError.textContent = msg;
+                landingError.classList.remove('hidden');
+                setView('landing');
+            }
+        }
+
+        function stopCamera() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+            }
+        }
+
+        async function startCamera() {
+            landingError.classList.add('hidden');
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment' } 
+                });
+                currentStream = stream;
+                video.srcObject = stream;
+                // Important: Need to wait for metadata to play in some browsers
+                video.onloadedmetadata = () => {
+                    video.play();
+                };
+                setView('camera');
+            } catch (err) {
+                console.error("Error accessing camera:", err);
+                showError("Could not access the camera. Please ensure permissions are granted.");
+            }
+        }
+
+        function capturePhoto() {
+            if (video && canvas) {
+                // Match canvas size to video dimensions
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                
+                // Get base64 string
+                capturedImageData = canvas.toDataURL('image/jpeg', 0.8);
+                
+                // Update analyzing and result images
+                analyzingImage.src = capturedImageData;
+                resultImage.src = capturedImageData;
+                
+                // Stop the camera as we have our photo
+                stopCamera();
+                
+                // Move to analyzing state
+                setView('analyzing');
+                analyzeImage(capturedImageData);
+            }
+        }
+
+        function applyResultConfig(classification) {
+            let config = {
+                color: "bg-gray-100",
+                textColor: "text-gray-800",
+                borderColor: "border-gray-200",
+                icon: icons.Unknown,
+                title: "Unknown",
+                instruction: "Not sure what to do with this."
+            };
+
+            if (classification === 'Recycle') {
+                config = {
+                    color: "bg-emerald-50",
+                    textColor: "text-emerald-700",
+                    borderColor: "border-emerald-200",
+                    icon: icons.Recycle,
+                    title: "Recycle It!",
+                    instruction: "This goes in the recycling bin."
+                };
+            } else if (classification === 'Trash') {
+                config = {
+                    color: "bg-slate-50",
+                    textColor: "text-slate-700",
+                    borderColor: "border-slate-300",
+                    icon: icons.Trash,
+                    title: "Trash It.",
+                    instruction: "This belongs in the garbage."
+                };
+            } else if (classification === 'Compost') {
+                config = {
+                    color: "bg-lime-50",
+                    textColor: "text-lime-700",
+                    borderColor: "border-lime-200",
+                    icon: icons.Compost,
+                    title: "Compost It!",
+                    instruction: "This goes in the compost bin."
+                };
+            }
+
+            // Apply Tailwind classes
+            resultBanner.className = `border-b p-6 flex items-center gap-4 ${config.color} ${config.borderColor}`;
+            resultIconContainer.className = `p-3 rounded-full bg-white shadow-sm ${config.textColor}`;
+            resultIconContainer.innerHTML = config.icon;
+            resultTitle.className = `text-2xl font-black ${config.textColor}`;
+            resultTitle.textContent = config.title;
+            resultInstruction.className = `text-sm font-medium opacity-80 ${config.textColor}`;
+            resultInstruction.textContent = config.instruction;
+        }
+
+        async function analyzeImage(base64ImageData) {
+            // Strip the data:image/jpeg;base64, prefix for the API
+            const base64DataOnly = base64ImageData.split(',')[1];
+
+            const payload = {
+                contents: [{
+                    role: "user",
+                    parts: [
+                        { text: "Analyze the main object in this image. Is it Recyclable, Trash, or Compostable? Return a JSON object with the classification, a brief reasoning, and the name of the item." },
+                        { inlineData: { mimeType: "image/jpeg", data: base64DataOnly } }
+                    ]
+                }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            classification: { 
+                                type: "STRING", 
+                                enum: ["Recycle", "Trash", "Compost", "Unknown"] 
+                            },
+                            reasoning: { type: "STRING" },
+                            item_name: { type: "STRING" }
+                        },
+                        required: ["classification", "reasoning", "item_name"]
+                    }
+                }
+            };
+
+            const callApiWithRetry = async (retries = 5) => {
+                const delays = [1000, 2000, 4000, 8000, 16000];
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                
+                for (let i = 0; i < retries; i++) {
+                    try {
+                        const response = await fetch(url, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        
+                        if (!response.ok) {
+                            throw new Error(`HTTP Error: ${response.status}`);
+                        }
+                        
+                        const result = await response.json();
+                        const textResponse = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                        
+                        if (!textResponse) {
+                            throw new Error("Invalid response structure from API");
+                        }
+                        
+                        return JSON.parse(textResponse);
+                    } catch (err) {
+                        if (i === retries - 1) throw err;
+                        await new Promise(res => setTimeout(res, delays[i]));
+                    }
+                }
+            };
+
+            try {
+                const result = await callApiWithRetry();
+                
+                // Update UI with results
+                resultItemName.textContent = result.item_name || "Unknown Item";
+                resultReasoning.textContent = result.reasoning || "No reasoning provided.";
+                applyResultConfig(result.classification);
+                
+                // Show Success container, hide error
+                resultErrorContainer.classList.add('hidden');
+                resultErrorContainer.classList.remove('flex');
+                resultSuccessContainer.classList.remove('hidden');
+                
+                setView('result');
+            } catch (err) {
+                console.error("AI Analysis failed:", err);
+                showError("Failed to analyze the image. Please try again.", true);
+            }
+        }
+
+        function resetApp() {
+            stopCamera();
+            capturedImageData = null;
+            landingError.classList.add('hidden');
+            setView('landing');
+        }
+
+        // --- Event Listeners ---
+        document.getElementById('btn-start-camera').addEventListener('click', startCamera);
+        document.getElementById('btn-cancel-camera').addEventListener('click', resetApp);
+        document.getElementById('btn-capture').addEventListener('click', capturePhoto);
+        document.getElementById('btn-reset').addEventListener('click', resetApp);
+
+        // --- Initialize ---
+        setView('landing');
+
+        // Cleanup on window unload
+        window.addEventListener('beforeunload', stopCamera);
+
+    </script>
+</body>
+</html>
